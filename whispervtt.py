@@ -12,12 +12,13 @@ from whisper.utils import get_writer
 from datetime import date, timedelta
 import pandas as pd
 
-# sys.argv = [
-#     'whispervtt.py',
-#     '/Users/nraogra/Desktop/Captioning/whisperdemo/vkttt_7min/data',
-#     '-t',
-#     '-o'
-#     ]
+sys.argv = [
+    '/Users/nraogra/Desktop/Captioning/whispervtt-main/whispervtt.py',
+    '/Users/nraogra/Desktop/Captioning/whisperdemo/vkttt_7min/data',
+    '-t',
+    '-o',
+    '-f'
+    ]
 
 def valid_directory(path_string):
     if not os.path.isdir(path_string):
@@ -57,6 +58,12 @@ def setup(args_):
         "--txtheader",
         action="store_true",
         help="add FADGI header to txt file"
+        )
+    parser.add_argument(
+        "-f",
+        "--force_lang",
+        action="store_true",
+        help="for any AWP less than 80%, re-try as English language"
         )
     
     args = parser.parse_args(args_)
@@ -200,7 +207,7 @@ def log_bad_segments(avg_word_prob, readable_check_seg, justName, output_dir):
             print(f'Segment {seg[0]}: Avg Word Probability {seg[1]}')
     f.close()
 
-def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt_header):
+def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt_header, force_lang):
     if langchoice == None:
         lango = get_language(audio_path, modell)
     else:
@@ -246,6 +253,9 @@ def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt
     vtt_write = get_writer('vtt', output_dir=output_dir)
     vtt_write(result, audio_path, word_options)
     
+#     if force_lang == 2:
+#         outputVTT = f"{outputDir}/{justName}_eng.vtt"
+#     else:
     outputVTT = f"{outputDir}/{justName}.vtt"
     
     today = str(date.today())
@@ -280,6 +290,9 @@ def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt
         newVTT.close()
     
     if txt_header == True:
+#         if force_lang == 2:
+#             outputTXT = f"{outputDir}/{justName}_eng.txt"
+#         else:
         outputTXT = f"{outputDir}/{justName}.txt"
         with open (outputTXT, 'rt', encoding="utf8") as newTXT:
             lines = newTXT.readlines()
@@ -305,6 +318,12 @@ def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt
         with open (outputTXT, 'wt', encoding="utf8") as newTXT:
             newTXT.writelines(lines)
             newTXT.close()
+    if avg_word_prob < .80 and force_lang == 1:
+        force_lang = force_lang + 1
+        langchoice = 'en'
+        outputDir = output_direct(f'{outputDir}_eng')
+        print(f'force_lang is {force_lang}')
+        whisper_transcribe(audio_path, modell, langchoice, outputDir, arg2, txt_header, force_lang)
 
 def main(args_):
     args = setup(args_)
@@ -323,7 +342,12 @@ def main(args_):
         txt_header = True
     else:
         txt_header = False
-    
+    if args.force_lang == True:
+        force_lang = 1
+        print("Output with AWP < 80% will be re-tried with English language specified.")
+    else:
+        force_lang = 0
+        
     outputDir = output_direct(arg1)
     langchoice = choose_lang()
     modelchoice = choose_model()
@@ -337,9 +361,9 @@ def main(args_):
             outputFile = os.path.join(outputDir, outputName)
             print(f"processing {sourceFile}")
             if not os.path.exists(outputFile):
-                whisper_transcribe(mediafile, modelchoice, langchoice, outputDir, arg2, txt_header)
+                whisper_transcribe(mediafile, modelchoice, langchoice, outputDir, arg2, txt_header, force_lang)
             elif args.overwrite == True:
-                whisper_transcribe(mediafile, modelchoice, langchoice, outputDir, arg2, txt_header)
+                whisper_transcribe(mediafile, modelchoice, langchoice, outputDir, arg2, txt_header, force_lang)
             else:
                 while True:
                     print("output file %s already exists, do you want to overwrite? (y/n)" % outputName)
@@ -349,7 +373,7 @@ def main(args_):
                         break
                     elif userDecide == "y":
                         print("overwriting file %s" % outputName)
-                        whisper_transcribe(mediafile, modelchoice, langchoice, outputDir, arg2, txt_header)
+                        whisper_transcribe(mediafile, modelchoice, langchoice, outputDir, arg2, txt_header, force_lang)
                         break
 
 if __name__ == '__main__':
