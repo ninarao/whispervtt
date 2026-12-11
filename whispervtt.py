@@ -229,12 +229,18 @@ def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt
         word_timestamps=True, 
         **options
         )
+
+    audio_obj = Path(audio_path)
+    justName = audio_obj.stem
+    sourceFile = os.path.basename(audio_path)
+    engName = justName + '_eng'
+    eng_path = audio_obj.with_stem(f'{audio_obj.stem}_eng')    
     
     txt_write = get_writer('txt', output_dir=output_dir)
-    txt_write(result, audio_path)
-    
-    justName = Path(audio_path).stem
-    sourceFile = os.path.basename(audio_path)
+    if force_lang == 2:
+        txt_write(result, eng_path)
+    else:
+        txt_write(result, audio_path)
     
     avg_word_prob, seg_attrs = parse_result(result)
     print(f'average word probability for file: {avg_word_prob:.2%}')
@@ -243,7 +249,10 @@ def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt
         print('warning: average word probability is less than 80%')
         readable_check_seg = get_segments(seg_attrs)
     if readable_check_seg:
-        log_bad_segments(avg_word_prob, readable_check_seg, justName, output_dir)
+        if force_lang == 2:
+            log_bad_segments(avg_word_prob, readable_check_seg, engName, output_dir)
+        else:
+            log_bad_segments(avg_word_prob, readable_check_seg, justName, output_dir)
 
     word_options = {
         "max_line_count": 2,
@@ -251,12 +260,15 @@ def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt
     }
 
     vtt_write = get_writer('vtt', output_dir=output_dir)
-    vtt_write(result, audio_path, word_options)
+    if force_lang == 2:
+        vtt_write(result, eng_path, word_options)
+    else:
+        vtt_write(result, audio_path, word_options)
     
-#     if force_lang == 2:
-#         outputVTT = f"{outputDir}/{justName}_eng.vtt"
-#     else:
-    outputVTT = f"{outputDir}/{justName}.vtt"
+    if force_lang == 2:
+        outputVTT = f"{outputDir}/{engName}.vtt"
+    else:
+        outputVTT = f"{outputDir}/{justName}.vtt"
     
     today = str(date.today())
     ver = (whisper.__version__)
@@ -290,10 +302,10 @@ def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt
         newVTT.close()
     
     if txt_header == True:
-#         if force_lang == 2:
-#             outputTXT = f"{outputDir}/{justName}_eng.txt"
-#         else:
-        outputTXT = f"{outputDir}/{justName}.txt"
+        if force_lang == 2:
+            outputTXT = f"{outputDir}/{engName}.txt"
+        else:
+            outputTXT = f"{outputDir}/{justName}.txt"
         with open (outputTXT, 'rt', encoding="utf8") as newTXT:
             lines = newTXT.readlines()
             data = newTXT.read()
@@ -321,7 +333,6 @@ def whisper_transcribe(audio_path: str, modell, langchoice, outputDir, arg2, txt
     if avg_word_prob < .80 and force_lang == 1:
         force_lang = force_lang + 1
         langchoice = 'en'
-        outputDir = output_direct(f'{outputDir}_eng')
         print(f'force_lang is {force_lang}')
         whisper_transcribe(audio_path, modell, langchoice, outputDir, arg2, txt_header, force_lang)
 
