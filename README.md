@@ -1,5 +1,7 @@
 # whispervtt
-Runs Whisper over a directory of media files.  For each mp4, mp3, and wav file, it generates a text transcript and a WebVTT caption file with FADGI metadata, using an optional CSV for Title and Media Identifier. The script also calculates the average word confidence of the output, and for any score below 80% it creates a log file listing the start/stop times and text for all segments with an average word confidence below 80%.
+Runs Whisper over a directory of media files.  For each mp4, mp3, and wav file, it generates a text transcript and a WebVTT caption file with FADGI metadata, using an optional CSV for Title and Media Identifier. 
+
+The script also calculates the average word confidence of the output.  For any score below 80%, it creates a log file listing the start/stop times and text for all segments with an average word confidence below 80%. Using the "-f" flag will automatically re-run Whisper for these media files, with the language set to English, which may produce a more accurate result.
 
 The CSV file should be set up with these headers: "File", "Title", "Media Identifier". Include the names of each reference file in the "File" column. (For best results, save the CSV as utf-8 encoded.) For example:
 File | Title |	Media Identifier
@@ -10,6 +12,7 @@ Optional flags:<br>
 `-c` [path to csv file] include CSV file for title and media identifier<br>
 `-o` overwrite any existing output files<br>
 `-t` include FADGI metadata header in text transcript files<br>
+`-f` for output with average word probability less than 80%, automatically re-try with English language specified<br>
 
 Script is customized for Emory Libraries; FADGI metadata is generated from the script or matched from the CSV as follows:
 
